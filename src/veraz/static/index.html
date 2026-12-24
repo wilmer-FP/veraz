@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veraz</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="stage" id="stage" aria-label="Foto">
+  <div class="empty" id="empty">
+    <h1>Restaura tus fotos en tu propio equipo</h1>
+    <p>Suelta aquí la imagen o elígela de tu equipo. Todo se procesa en este computador.</p>
+    <button class="primary" type="button" id="choose">Elegir foto</button>
+    <p class="formats">JPEG, PNG, WebP, TIFF o BMP, hasta 50 megapíxeles</p>
+  </div>
+  <div class="viewer" id="viewer" hidden>
+    <div class="sheet" id="sheet">
+      <img id="under" alt="" draggable="false">
+      <img id="over" alt="" draggable="false">
+      <canvas id="marks" hidden></canvas>
+    </div>
+    <div class="divider" id="divider" role="slider" tabindex="0" aria-label="Límite entre original y resultado"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span></span></div>
+    <span class="tag tag-left" id="tag-left"></span>
+    <span class="tag tag-right" id="tag-right"></span>
+  </div>
+  <div class="toolbar" id="toolbar" hidden>
+    <div class="segments" role="radiogroup" aria-label="Vista" id="views">
+      <button type="button" role="radio" data-view="before">Original</button>
+      <button type="button" role="radio" data-view="compare">Comparar</button>
+      <button type="button" role="radio" data-view="after">Resultado</button>
+      <button type="button" role="radio" data-view="difference">Lo quitado</button>
+    </div>
+    <div class="zoom">
+      <button type="button" id="fit">Ajustar</button>
+      <button type="button" id="actual">100 %</button>
+      <output id="zoom-value"></output>
+    </div>
+  </div>
+</main>
+
+<aside class="panel">
+  <header>
+    <strong class="name">Veraz</strong>
+    <span id="device"></span>
+  </header>
+
+  <section id="about">
+    <h2>Reconstruir</h2>
+    <p>Una red entrenada con miles de fotos quita el ruido y dibuja el detalle que falta. Queda nítida, pero ese detalle es inventado.</p>
+    <h2>Fiel</h2>
+    <p>Limpia sin añadir nada que no esté en el archivo. Queda más suave, y cada resultado trae las medidas que lo comprueban.</p>
+  </section>
+
+  <section id="file" hidden>
+    <h2 id="file-name"></h2>
+    <p id="file-size"></p>
+    <p class="finding" id="finding"></p>
+    <button type="button" id="replace">Cambiar foto</button>
+  </section>
+
+  <form id="options" hidden>
+    <fieldset class="field">
+      <legend class="hidden">Modo</legend>
+      <div class="segments">
+        <label><input type="radio" name="mode" value="rebuild"><span>Reconstruir</span></label>
+        <label><input type="radio" name="mode" value="faithful"><span>Fiel</span></label>
+      </div>
+      <p class="help" id="mode-help"></p>
+    </fieldset>
+
+    <div class="only-rebuild">
+      <fieldset class="field">
+        <legend>Fuerza</legend>
+        <div class="segments">
+          <label><input type="radio" name="rebuild" value="1"><span>Ligera</span></label>
+          <label><input type="radio" name="rebuild" value="1.5" checked><span>Media</span></label>
+          <label><input type="radio" name="rebuild" value="2"><span>Alta</span></label>
+          <label><input type="radio" name="rebuild" value="3"><span>Máxima</span></label>
+        </div>
+        <p class="help" id="rebuild-help"></p>
+      </fieldset>
+      <div id="faces-field">
+        <label class="switch"><input type="checkbox" name="faces" checked aria-describedby="faces-help"> <span>Mejorar caras</span></label>
+        <p class="help" id="faces-help">Una red entrenada con 70 000 retratos redibuja ojos, piel y pelo.</p>
+      </div>
+      <div class="field">
+        <label for="invented">Detalle inventado</label><output for="invented" id="invented-value"></output>
+        <input type="range" id="invented" name="invented" min="0" max="100" step="5" value="100" aria-describedby="invented-help">
+        <p class="help" id="invented-help">Bájalo un poco si la piel queda demasiado lisa: vuelve parte del grano original.</p>
+      </div>
+      <fieldset class="field damage">
+        <legend>Grietas, rayones y manchas</legend>
+        <button type="button" id="paint" aria-pressed="false">Marcar daños</button>
+        <button type="button" id="undo" hidden>Deshacer</button>
+        <button type="button" id="clear" hidden>Borrar</button>
+        <div class="field" id="brush-field" hidden>
+          <label for="brush">Tamaño del pincel</label><output for="brush" id="brush-value"></output>
+          <input type="range" id="brush" name="brush" min="4" max="80" step="1" value="18">
+        </div>
+        <p class="help" id="damage-help">Píntalos encima y se rellenan con lo que hay alrededor.</p>
+      </fieldset>
+    </div>
+
+    <div class="only-faithful">
+    <fieldset class="field">
+      <legend>Punto de partida</legend>
+      <div class="segments" id="presets">
+        <label><input type="radio" name="preset" value="measured" checked><span>Medido</span></label>
+        <label><input type="radio" name="preset" value="soft"><span>Suave</span></label>
+        <label><input type="radio" name="preset" value="medium"><span>Medio</span></label>
+        <label><input type="radio" name="preset" value="strong"><span>Fuerte</span></label>
+      </div>
+    </fieldset>
+    <div class="field">
+      <label for="noise">Quitar ruido</label><output for="noise" id="noise-value"></output>
+      <input type="range" id="noise" name="noise" min="0" max="30" step="0.5" value="0" aria-describedby="noise-help">
+      <p class="help" id="noise-help">Súbelo hasta que desaparezca el grano. Si te pasas se borra textura fina.</p>
+    </div>
+    <div class="field">
+      <label for="blur">Dar nitidez</label><output for="blur" id="blur-value"></output>
+      <input type="range" id="blur" name="blur" min="0" max="2" step="0.1" value="0" aria-describedby="blur-help">
+      <p class="help" id="blur-help">Marca los bordes sin crear halos. No recupera un desenfoque fuerte.</p>
+    </div>
+    <label class="switch" id="jpeg-field"><input type="checkbox" name="jpeg" checked> <span>Reducir los bloques del JPEG</span></label>
+    </div>
+    <fieldset class="field">
+      <legend>Ampliar</legend>
+      <div class="segments">
+        <label><input type="radio" name="scale" value="1" checked><span>No</span></label>
+        <label><input type="radio" name="scale" value="2"><span>×2</span></label>
+        <label><input type="radio" name="scale" value="4"><span>×4</span></label>
+      </div>
+    </fieldset>
+    <div class="field only-faithful">
+      <label for="engine">Motor</label>
+      <select id="engine" name="engine">
+        <option value="auto">Automático</option>
+        <option value="drunet">Calidad (DRUNet)</option>
+        <option value="ffdnet">Rápido (FFDNet)</option>
+        <option value="tv">Sin red neuronal (variación total)</option>
+      </select>
+    </div>
+    <button class="primary" type="submit" id="run">Restaurar</button>
+    <div class="progress" id="progress" hidden>
+      <progress id="bar" max="1" value="0" aria-label="Avance"></progress>
+      <span id="percent"></span>
+      <button type="button" id="cancel">Cancelar</button>
+    </div>
+  </form>
+
+  <p class="message" id="message" role="status" hidden></p>
+
+  <section id="report" hidden>
+    <h2 id="summary"></h2>
+    <p id="summary-detail"></p>
+    <p class="message" id="caution" hidden>El detalle fino es una suposición de la red. No uses esta versión para leer textos, reconocer a alguien ni como prueba.</p>
+    <ul id="checks"></ul>
+    <a class="primary" id="download">Descargar PNG</a>
+  </section>
+</aside>
+
+<input type="file" id="picker" accept="image/*" hidden>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
