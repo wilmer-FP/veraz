@@ -1,0 +1,50 @@
+# Copies the freely licensed weights from their authors to a release of this repository.
+# Run by hand, once per set of models: gh workflow run models.yml
+name: Models
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TAG: models-v1
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install (PyTorch for CPU)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e .
+      - name: Download and check the weights
+        run: |
+          mkdir release
+          python - <<'PYTHON'
+          import shutil
+
+          from veraz.weights import MODELS, download
+
+          for name, spec in MODELS.items():
+              if spec.mirrored:
+                  shutil.copy(download(name), "release")
+          PYTHON
+          for file in KAIR Real-ESRGAN YuNet SFace; do cp "licenses/$file.txt" "release/LICENSE-$file.txt"; done
+          (cd release && sha256sum -- *.pth *.onnx | tee SHA256SUMS)
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "Model weights, set 1" \
+            --notes "Unchanged copies of the weights Veraz downloads, with their licences. The authors are listed in [THIRD_PARTY.md](https://github.com/$GITHUB_REPOSITORY/blob/main/THIRD_PARTY.md). This is not a version of Veraz." \
+            release/*
